@@ -1,0 +1,13 @@
+// The DEV install: "Alboria App (DEV)". It never shares an identifier, data folder or saves folder
+// with the published app, so both can be installed side by side, and its updater is off.
+#include "Shared.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = org.alboria.app.dev
+PRODUCT_NAME = Alboria App (DEV)
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon-Dev
+
+// Read at run time from Info.plist (AppIdentity) and at compile time (#if ALBORIA_DEV), so that
+// development-only code is compiled into DEV builds only.
+ALBORIA_DEV = YES
+ALBORIA_UPDATER_ENABLED = NO
+ALBORIA_COMPILATION_CONDITIONS = ALBORIA_DEV

@@ -1,0 +1,24 @@
+// Settings shared by every configuration of the app. The DEV and published identities are in
+// Dev.xcconfig and Published.xcconfig, which include this file.
+
+// Apple Silicon only, macOS only.
+ARCHS = arm64
+EXCLUDED_ARCHS = x86_64
+MACOSX_DEPLOYMENT_TARGET = 15.0
+SDKROOT = macosx
+SUPPORTED_PLATFORMS = macosx
+
+SWIFT_VERSION = 6.0
+// One module name for both identities, whatever the product (and so the executable) is called.
+PRODUCT_MODULE_NAME = AlboriaApp
+
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+// Local builds are signed ad hoc; release signing and notarisation come with the release work.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+ENABLE_HARDENED_RUNTIME = YES
+
+// DEBUG comes from the project level; ALBORIA_DEV from the identity's xcconfig.
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(ALBORIA_COMPILATION_CONDITIONS)
