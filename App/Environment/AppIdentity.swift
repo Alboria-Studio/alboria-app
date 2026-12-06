@@ -17,23 +17,22 @@ struct AppIdentity: Equatable, Sendable {
     let updaterEnabled: Bool
     /// `~/Library/Application Support/<bundle identifier>`: settings, caches, downloaded games.
     let dataFolder: URL
-    /// Where game saves go unless the player picks another folder.
+    /// Where game saves go unless the player picks another folder (a later Settings choice
+    /// overrides it): `<data folder>/Saves`, so each install keeps its saves beside its other data.
     let defaultSavesFolder: URL
 
     /// The window title: the display name, which already carries "(DEV)" on the DEV install.
     var windowTitle: String { displayName }
 
     init(bundleIdentifier: String, displayName: String, isDev: Bool, updaterEnabled: Bool,
-         applicationSupport: URL, documents: URL) {
+         applicationSupport: URL) {
         self.bundleIdentifier = bundleIdentifier
         self.displayName = displayName
         self.isDev = isDev
         // The DEV install never updates itself, whatever its Info.plist says.
         self.updaterEnabled = updaterEnabled && !isDev
         self.dataFolder = applicationSupport.appendingPathComponent(bundleIdentifier, isDirectory: true)
-        self.defaultSavesFolder = documents
-            .appendingPathComponent(isDev ? "Alboria (DEV)" : "Alboria", isDirectory: true)
-            .appendingPathComponent("Saves", isDirectory: true)
+        self.defaultSavesFolder = dataFolder.appendingPathComponent("Saves", isDirectory: true)
     }
 
     /// The identity of the running app, read from its Info.plist.
@@ -47,8 +46,7 @@ struct AppIdentity: Equatable, Sendable {
             // A missing key reads as DEV, so a broken build can never pass for the published app.
             isDev: flag(info["AlboriaDevBuild"], default: true),
             updaterEnabled: flag(info["AlboriaUpdaterEnabled"], default: false),
-            applicationSupport: fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0],
-            documents: fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            applicationSupport: fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         )
     }()
 
@@ -71,9 +69,9 @@ struct AppIdentity: Equatable, Sendable {
         }
     }
 
-    /// Creates the data folder if it is missing. The saves folder is created only when a game
-    /// needs it, so the app does not touch ~/Documents (and trigger its privacy prompt) at launch.
+    /// Creates the data folder and the default saves folder inside it if they are missing. Both
+    /// live in Application Support, which needs no privacy prompt, so this runs at launch.
     func prepareDataFolder() throws {
-        try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: defaultSavesFolder, withIntermediateDirectories: true)
     }
 }

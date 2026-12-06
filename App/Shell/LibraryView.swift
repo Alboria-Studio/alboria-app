@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The library: native, so it scrolls at the display's full refresh rate. Games are listed here
@@ -31,13 +32,27 @@ struct BuildInfoView: View {
                 row("Identifier", identity.bundleIdentifier)
                 row("Version", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
                 row("Data folder", identity.dataFolder.path(percentEncoded: false))
-                row("Default saves folder", identity.defaultSavesFolder.path(percentEncoded: false))
+                GridRow {
+                    Text("Default saves folder").foregroundStyle(.secondary)
+                    Text(identity.defaultSavesFolder.path(percentEncoded: false)).font(.body.monospaced())
+                    // Finder hides ~/Library, so this is how a player reaches their saves.
+                    Button("Show in Finder") { revealSavesFolder() }
+                        .controlSize(.small)
+                }
                 row("Updates", identity.updaterEnabled ? "On (not built yet)" : "Off on the DEV install")
             }
             .textSelection(.enabled)
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Opens a Finder window with the saves folder selected, creating the folder first if it was
+    /// removed since launch.
+    private func revealSavesFolder() {
+        let folder = identity.defaultSavesFolder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.activateFileViewerSelecting([folder])
     }
 
     private func row(_ label: String, _ value: String) -> some View {
