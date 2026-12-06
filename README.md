@@ -85,10 +85,13 @@ run side by side without touching each other's data:
 | Name | Alboria App | Alboria App (DEV) |
 | Bundle identifier | `org.alboria.app` | `org.alboria.app.dev` |
 | Data folder | `~/Library/Application Support/org.alboria.app` | `~/Library/Application Support/org.alboria.app.dev` |
-| Default saves folder | `~/Documents/Alboria/Saves` | `~/Documents/Alboria (DEV)/Saves` |
+| Default saves folder | `~/Library/Application Support/org.alboria.app/Saves` | `~/Library/Application Support/org.alboria.app.dev/Saves` |
 | Icon and window | Alboria icon | DEV band on the icon, "(DEV)" in the window title, DEV badge in the toolbar |
 | Updates | on (once Sparkle is added) | always off |
 | Development-only code | not compiled in | compiled in (`#if ALBORIA_DEV`), e.g. Safari Web Inspector on social views |
+
+The saves folder is a default: a later Settings choice can point it elsewhere. Finder hides
+`~/Library`, so the Library page has a **Show in Finder** button for it.
 
 The identity comes only from the build configuration: [Config/Dev.xcconfig](Config/Dev.xcconfig) for
 `Debug` and `Release-DEV`, [Config/Published.xcconfig](Config/Published.xcconfig) for `Release`. Nothing

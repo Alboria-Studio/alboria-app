@@ -12,7 +12,7 @@ struct AlboriaApp: App {
         do {
             try identity.prepareDataFolder()
         } catch {
-            log.error("Could not create the data folder: \(error)")
+            log.error("Could not create the data or saves folder: \(error)")
         }
         log.info("Started \(identity.displayName, privacy: .public) (\(identity.bundleIdentifier, privacy: .public))")
     }
