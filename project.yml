@@ -1,0 +1,89 @@
+# XcodeGen spec for the Alboria App. The .xcodeproj is generated from this file and never committed:
+# run scripts/bootstrap.sh (or `xcodegen generate`) after cloning or after changing this file.
+name: AlboriaApp
+options:
+  bundleIdPrefix: org.alboria
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  groupSortPosition: top
+
+# Debug is the DEV install; Release is the published app; Release-DEV is an optimised DEV build,
+# for measurements. Which identity a build gets comes only from the xcconfig of its configuration.
+configs:
+  Debug: debug
+  Release-DEV: release
+  Release: release
+
+targets:
+  AlboriaApp:
+    type: application
+    platform: macOS
+    configFiles:
+      Debug: Config/Dev.xcconfig
+      Release-DEV: Config/Dev.xcconfig
+      Release: Config/Published.xcconfig
+    sources:
+      - path: App
+      - path: WebContent
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        INFOPLIST_FILE: App/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Resources/AlboriaApp.entitlements
+
+  AlboriaAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    configFiles:
+      Debug: Config/Tests.xcconfig
+      Release-DEV: Config/Tests.xcconfig
+      Release: Config/Tests.xcconfig
+    sources:
+      - path: Tests/AlboriaAppTests
+    settings:
+      # The tests run inside the app; its product (and executable) name depends on the identity.
+      configs:
+        Debug:
+          TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Alboria App (DEV).app/Contents/MacOS/Alboria App (DEV)"
+        Release-DEV:
+          TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Alboria App (DEV).app/Contents/MacOS/Alboria App (DEV)"
+        Release:
+          TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Alboria App.app/Contents/MacOS/Alboria App"
+    dependencies:
+      - target: AlboriaApp
+
+schemes:
+  Alboria App (DEV):
+    build:
+      targets:
+        AlboriaApp: all
+        AlboriaAppTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - AlboriaAppTests
+    profile:
+      config: Release-DEV
+    analyze:
+      config: Debug
+    archive:
+      config: Release-DEV
+  Alboria App:
+    build:
+      targets:
+        AlboriaApp: all
+    run:
+      config: Release
+    test:
+      config: Release
+    profile:
+      config: Release
+    analyze:
+      config: Release
+    archive:
+      config: Release

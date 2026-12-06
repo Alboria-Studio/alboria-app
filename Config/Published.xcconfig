@@ -1,0 +1,10 @@
+// The published app: "Alboria App".
+#include "Shared.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = org.alboria.app
+PRODUCT_NAME = Alboria App
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+
+ALBORIA_DEV = NO
+ALBORIA_UPDATER_ENABLED = YES
+ALBORIA_COMPILATION_CONDITIONS =

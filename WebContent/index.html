@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alboria social space</title>
+<link rel="stylesheet" href="placeholder.css">
+<script type="module" src="placeholder.js"></script>
+</head>
+<body>
+<!-- A placeholder for the social bundle (alboria-web packages/social-app). It proves the wiring the
+     real bundle relies on: the alboria://app/ origin, window.alboriaHost, both directions of the
+     bridge and the Content Security Policy. -->
+<main>
+  <h1>Social space</h1>
+  <p class="lede">Placeholder page served from <code id="origin"></code>. The shared social views
+    from alboria-web replace it.</p>
+
+  <section>
+    <h2>Host</h2>
+    <dl id="host"></dl>
+  </section>
+
+  <section>
+    <h2>Bridge</h2>
+    <p><button id="ask" type="button">Ask the shell who it is</button> <span id="shell"></span></p>
+    <p>Pings from the shell: <strong id="pings">0</strong></p>
+  </section>
+
+  <section>
+    <h2>Content Security Policy</h2>
+    <ul id="csp"></ul>
+  </section>
+</main>
+</body>
+</html>

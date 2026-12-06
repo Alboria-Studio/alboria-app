@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Xcode: the project is generated from project.yml by XcodeGen, never committed
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Local tooling
+*.log

@@ -1,0 +1,7 @@
+// The unit test bundle. It runs inside the app it tests (TEST_HOST, set by XcodeGen).
+#include "Shared.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = org.alboria.app.dev.tests
+PRODUCT_NAME = AlboriaAppTests
+GENERATE_INFOPLIST_FILE = YES
+PRODUCT_MODULE_NAME = AlboriaAppTests
