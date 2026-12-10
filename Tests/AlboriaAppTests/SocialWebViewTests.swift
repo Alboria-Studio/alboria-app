@@ -33,7 +33,7 @@ final class SocialWebViewTests: XCTestCase {
 
     func testHostObjectCarriesTheShellConfiguration() async throws {
         let api = try await webView.evaluateJavaScript("window.alboriaHost.apiBase") as? String
-        XCTAssertEqual(api, "https://api.alboria.org")
+        XCTAssertEqual(api, APIConfig.current.baseString)
         let replaced = try await webView.evaluateJavaScript(
             "window.alboriaHost = null; window.alboriaHost !== null") as? Bool
         XCTAssertEqual(replaced, true, "page code must not be able to replace the host object")
@@ -51,6 +51,29 @@ final class SocialWebViewTests: XCTestCase {
             "try { await window.alboriaHost.token(); return 'resolved' } catch (e) { return e.message }",
             contentWorld: .page) as? String
         XCTAssertEqual(message, "Not signed in")
+    }
+
+    func testTokenRequestIsAnsweredWithTheSignedInSessionsToken() async throws {
+        let server = StubServer()
+        server.on("/v1/auth/challenge", reply: .json(#"{"challenge":"\#(Data(repeating: 1, count: 32).base64EncodedString())"}"#))
+        server.on("/v1/auth/session", reply: .json(#"{"token":"page-token","expires_in":3600,"gamertag":"Carol","tag":42}"#))
+        let keychain = KeychainStore(service: "org.alboria.app.dev.tests: bridge test", account: UUID().uuidString)
+        defer { try? keychain.delete() }
+        try keychain.write(JSONEncoder().encode(SessionStore.StoredCredential(seed: DeviceKey().seed)))
+        let session = SessionStore(api: APIClient(baseURL: server.baseURL, session: server.session()), keychain: keychain,
+                                   clientName: "alboria-app/0.1.0", language: "en", logSubsystem: "org.alboria.app.dev.tests",
+                                   eventsChannel: false, sleep: { _ in throw CancellationError() })
+        session.start()
+        try await waitUntil("signed in") { session.state == .signedIn }
+
+        let signedInBridge = SocialBridge(identity: .current, session: session)
+        let signedInWebView = SocialWebView.makeWebView(identity: .current, bridge: signedInBridge, page: "index.html",
+                                                        screen: "friends", dark: false, navigator: navigator)
+        defer { signedInWebView.configuration.userContentController.removeAllScriptMessageHandlers() }
+        try await waitUntil("the page says it is ready") { signedInBridge.pageReady }
+        let token = try await signedInWebView.callAsyncJavaScript(
+            "return await window.alboriaHost.token()", contentWorld: .page) as? String
+        XCTAssertEqual(token, "page-token")
     }
 
     func testMessageFromTheShellReachesThePage() async throws {

@@ -1,6 +1,7 @@
 // The DEV install: "Alboria App (DEV)". It never shares an identifier, data folder or saves folder
 // with the published app, so both can be installed side by side, and its updater is off.
 #include "Shared.xcconfig"
+#include "DevSigning.xcconfig"
 
 PRODUCT_BUNDLE_IDENTIFIER = org.alboria.app.dev
 PRODUCT_NAME = Alboria App (DEV)

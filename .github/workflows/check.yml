@@ -25,6 +25,9 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Check
+        # The runner has no team account: the DEV builds are signed ad hoc (Config/DevSigning.xcconfig).
+        env:
+          ALBORIA_DEV_SIGNING: adhoc
         run: ./scripts/check.sh
       - name: Keep the logs
         if: failure()

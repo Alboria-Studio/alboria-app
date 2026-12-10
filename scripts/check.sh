@@ -12,12 +12,18 @@ mkdir -p "$LOG_DIR"
 
 ./scripts/bootstrap.sh
 
+# How the DEV builds are signed (Config/DevSigning.xcconfig): ALBORIA_DEV_SIGNING=adhoc in the
+# environment overrides the project's choice, for a Mac without the team's account in Xcode and for CI.
+SIGNING=""
+if [ -n "${ALBORIA_DEV_SIGNING:-}" ]; then SIGNING="ALBORIA_DEV_SIGNING=$ALBORIA_DEV_SIGNING"; fi
+
 # xcodebuild is noisy: each step's full log goes to build/check-logs, and on failure its tail is shown.
+# -allowProvisioningUpdates lets automatic signing register the DEV app with the team's account.
 run() {
   name="$1"; shift
   log="$LOG_DIR/$name.log"
   printf '%-34s' "$name"
-  if xcodebuild -project AlboriaApp.xcodeproj -derivedDataPath "$DERIVED" "$@" >"$log" 2>&1; then
+  if xcodebuild -project AlboriaApp.xcodeproj -derivedDataPath "$DERIVED" -allowProvisioningUpdates $SIGNING "$@" >"$log" 2>&1; then
     echo "ok"
   else
     echo "FAILED (full log: $log)"

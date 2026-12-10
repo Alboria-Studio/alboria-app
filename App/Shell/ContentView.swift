@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     let identity: AppIdentity
     let handover: AzuraHandover
+    @Environment(SessionStore.self) private var session
     @State private var selection: AppSection? = .library
 
     var body: some View {
@@ -20,7 +21,9 @@ struct ContentView: View {
             case .social:
                 // A new view (and so a new web view and bridge) each time Social is opened; leaving
                 // it tears both down.
-                SocialView(identity: identity)
+                SocialView(identity: identity, session: session) { selection = .account }
+            case .account:
+                AccountView(identity: identity)
             }
         }
         .navigationTitle(identity.windowTitle)

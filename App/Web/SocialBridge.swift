@@ -19,10 +19,13 @@ final class SocialBridge: NSObject, WKScriptMessageHandler {
     /// Not retained: the web view owns this bridge's lifetime, not the other way round.
     @ObservationIgnored weak var webView: WKWebView?
     @ObservationIgnored private let identity: AppIdentity
+    /// The account whose token the page asks for; nil when the bridge serves no account.
+    @ObservationIgnored private let session: SessionStore?
     @ObservationIgnored private let log: Logger
 
-    init(identity: AppIdentity) {
+    init(identity: AppIdentity, session: SessionStore? = nil) {
         self.identity = identity
+        self.session = session
         self.log = Logger(subsystem: identity.bundleIdentifier, category: "bridge")
     }
 
@@ -71,8 +74,7 @@ final class SocialBridge: NSObject, WKScriptMessageHandler {
                 "dev": .bool(identity.isDev),
             ]))
         case "token":
-            // Accounts and device tokens come with the sign-in work; until then nobody is signed in.
-            fail(message, because: "Not signed in")
+            answerToken(message)
         case "openExternal":
             openExternal(message.payload?["url"]?.stringValue)
         case "navigate", "playSound", "gameAction":
@@ -80,6 +82,24 @@ final class SocialBridge: NSObject, WKScriptMessageHandler {
         default:
             log.error("Unknown message type \(message.type, privacy: .public)")
             if message.id != nil { fail(message, because: "Unknown message type") }
+        }
+    }
+
+    /// Answers the page's `alboriaHost.token()` with a valid device token (a JSON string), renewed
+    /// first when it is about to end, or refuses when nobody is signed in or the server cannot be
+    /// reached. The page sends it as `Authorization: Bearer <token>` (alboria-web packages/api).
+    private func answerToken(_ request: BridgeMessage) {
+        guard let session else {
+            fail(request, because: "Not signed in")
+            return
+        }
+        Task {
+            do throws(APIError) {
+                let token = try await session.validToken()
+                reply(to: request, with: .string(token))
+            } catch {
+                fail(request, because: error.code == APIError.notSignedIn.code ? "Not signed in" : error.message)
+            }
         }
     }
 

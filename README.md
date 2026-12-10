@@ -20,7 +20,7 @@ names Alboria, Alboria App and Sera and the artwork are reserved ([TRADEMARKS.md
   - they are served from inside the app at `alboria://app/` by a scheme handler
     ([AppSchemeHandler.swift](App/Web/AppSchemeHandler.swift)), with a strict Content Security
     Policy (scripts only from the app, images also from `https://alboria.org`, requests only to the
-    Alboria API);
+    Alboria API this install talks to);
   - the web view exists only while a social view is open and is torn down when it closes;
   - the shell and the page talk over a JSON bridge: the page posts to
     `window.webkit.messageHandlers.alboria`, the shell answers through `window.alboriaReceive`
@@ -32,6 +32,27 @@ names Alboria, Alboria App and Sera and the artwork are reserved ([TRADEMARKS.md
 
 Until the social bundle is wired in, [WebContent/](WebContent) holds a placeholder page that exercises
 the scheme handler, the host object, both directions of the bridge and the Content Security Policy.
+
+## The account
+
+Signing in works as in Azura's launcher and the Sera hub: the account has no password, a 6-digit code
+emailed to it links the App's own Ed25519 device key to it once, and from then on the key signs in by
+itself at every start (a challenge from `/v1/auth/challenge`, signed, sent to `/v1/auth/session` as
+client `alboria-app/<version>`). Only the key's seed is secret, and it lives in the login Keychain, in
+an item of this install's own (its bundle identifier is in the item's account), so the DEV install and
+the published app never share it.
+
+- [App/Network/](App/Network): where the API is ([APIConfig.swift](App/Network/APIConfig.swift)),
+  the JSON client with its typed errors ([APIClient.swift](App/Network/APIClient.swift)) and the
+  events channel, `GET /v1/events` as Server-Sent Events, kept open and opened again when it drops
+  ([EventStream.swift](App/Network/EventStream.swift)).
+- [App/Account/](App/Account): the device key, the Keychain item, the account requests and
+  [SessionStore.swift](App/Account/SessionStore.swift), which signs in, renews the one-hour token five
+  minutes before it ends, retries when the server cannot be reached, keeps the events channel open
+  while signed in, and signs out by removing this device from the account. The Account place in the
+  sidebar shows the sign-in form or the signed-in account.
+- The social bundle asks the shell for the token (`alboriaHost.token()`), and the bridge answers with
+  a valid one.
 
 ## Building and running
 
@@ -63,6 +84,16 @@ xcodebuild -project AlboriaApp.xcodeproj -scheme "Alboria App (DEV)" -configurat
 open "build/DerivedData/Build/Products/Debug/Alboria App (DEV).app"
 ```
 
+### Signing the DEV build
+
+`Config/DevSigning.xcconfig` chooses how the DEV build and its tests are signed. With `team`, they use
+the Alboria team's Apple Development certificate (automatic signing): the signature stays the same
+from one build to the next, so the Keychain keeps recognising the DEV app and does not ask for
+permission after a rebuild. It needs the team's account in Xcode (Settings > Accounts) on the Mac
+that builds; from the command line, pass `-allowProvisioningUpdates`. With `adhoc`, every rebuild
+changes the signature and the Keychain asks again. `ALBORIA_DEV_SIGNING=adhoc ./scripts/check.sh`
+builds ad hoc whatever the file says, as CI does. The published build keeps its own signing.
+
 ### Before opening a pull request
 
 Run the check. It generates the project, builds the three configurations, runs the unit tests and
@@ -88,6 +119,8 @@ run side by side without touching each other's data:
 | Default saves folder | `~/Library/Application Support/org.alboria.app/Saves` | `~/Library/Application Support/org.alboria.app.dev/Saves` |
 | Icon and window | Alboria icon | DEV band on the icon, "(DEV)" in the window title, DEV badge in the toolbar |
 | Updates | on (once Sparkle is added) | always off |
+| Alboria server | `https://api.alboria.org` | a local server, `http://127.0.0.1:8080` (alboria-server's `npm run local`); `ALBORIA_API_URL` or the `AlboriaAPIURL` default points it elsewhere |
+| Keychain item | "Alboria App: Alboria device key" | "Alboria App (DEV): Alboria device key", one per server |
 | Development-only code | not compiled in | compiled in (`#if ALBORIA_DEV`), e.g. Safari Web Inspector on social views |
 
 The saves folder is a default: a later Settings choice can point it elsewhere. Finder hides
@@ -128,6 +161,8 @@ App/
   AlboriaApp.swift       entry point and window
   AppDelegate.swift      launch arguments, activations and quitting (Azura's hand-over)
   Environment/           AppIdentity: DEV or published, folders, updater switch
+  Network/               API address, JSON client, events channel (Server-Sent Events)
+  Account/               device key, Keychain item, session, sign-in and account views
   Handover/              Azura's hand-over, step 1: the launcher's export, settings, result.json
   Settings/              the App's own settings (testing builds opt-in)
   Shell/                 native views: sidebar, library, social view frame
