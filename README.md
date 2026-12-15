@@ -97,6 +97,28 @@ The identity comes only from the build configuration: [Config/Dev.xcconfig](Conf
 `Debug` and `Release-DEV`, [Config/Published.xcconfig](Config/Published.xcconfig) for `Release`. Nothing
 at run time can turn one into the other.
 
+## Azura's hand-over
+
+On macOS, Azura's launcher (Azura 1.0) installs the App and hands it over the account, its settings
+and where the game's data is, in an export file. The contract is alboria-notes
+`alboria-app/azura-handover.md`. The App's side is in [App/Handover](App/Handover):
+
+- the export reaches the App as `--import-from-azura <path>`, or is found in the launcher's
+  `handover/handover.json` at start and at every activation (an App that is already running never sees
+  the argument);
+- it is read only from the paired launcher's own data folder: `com.gears3azura.launcher` for the
+  published App, `com.gears3azura.launcher.dev` for the DEV install (only DEV builds contain that name);
+- the launcher's language and, for a tester, its testing-builds choice fill in what the player has not
+  set in the App;
+- the App signs in on its own: it shows a code, and the player types it in the launcher, which is
+  signed in and opens its code dialog by itself, to approve this Mac. Switching from another account
+  the App had unlinks that account's key from this Mac. A launcher in local mode has no account, so
+  there the player may use the App's own sign-in (sign in or create an account) or go on without one.
+  Until the App's sign-in supports this, the App says so, and only a launcher in local mode can finish
+  (without an account);
+- it keeps a copy of the export in `<data folder>/handover/azura-export.json` and answers in the
+  launcher's `handover/result.json` (`done`, `failed` or `cancelled`).
+
 ## Repository layout
 
 ```
@@ -104,7 +126,10 @@ project.yml              XcodeGen spec
 Config/                  xcconfig files: shared settings and the two identities
 App/
   AlboriaApp.swift       entry point and window
+  AppDelegate.swift      launch arguments, activations and quitting (Azura's hand-over)
   Environment/           AppIdentity: DEV or published, folders, updater switch
+  Handover/              Azura's hand-over, step 1: the launcher's export, settings, result.json
+  Settings/              the App's own settings (testing builds opt-in)
   Shell/                 native views: sidebar, library, social view frame
   Web/                   scheme handler, bridge, host shim, social web view
   Resources/             Info.plist, entitlements, asset catalog (both icons)

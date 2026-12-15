@@ -3,6 +3,7 @@ import SwiftUI
 /// The main window: a native sidebar and the selected place beside it.
 struct ContentView: View {
     let identity: AppIdentity
+    let handover: AzuraHandover
     @State private var selection: AppSection? = .library
 
     var body: some View {
@@ -24,6 +25,11 @@ struct ContentView: View {
         }
         .navigationTitle(identity.windowTitle)
         .navigationSubtitle((selection ?? .library).title)
+        .sheet(isPresented: handoverWaits) {
+            if case .waiting(let prompt) = handover.phase {
+                HandoverView(handover: handover, prompt: prompt)
+            }
+        }
         .toolbar {
             if identity.isDev {
                 ToolbarItem(placement: .primaryAction) {
@@ -31,6 +37,18 @@ struct ContentView: View {
                 }
             }
         }
+    }
+}
+
+extension ContentView {
+    /// Whether Azura's hand-over waits for the player. The sheet closes itself once it is answered.
+    private var handoverWaits: Binding<Bool> {
+        Binding(get: {
+            if case .waiting = handover.phase { return true }
+            return false
+        }, set: { shown in
+            if !shown { handover.dismiss() }
+        })
     }
 }
 

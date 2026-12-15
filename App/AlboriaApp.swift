@@ -5,6 +5,8 @@ import SwiftUI
 @main
 struct AlboriaApp: App {
     private let identity = AppIdentity.current
+    /// Launch arguments, activations and quitting, for Azura's hand-over.
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
         let identity = self.identity
@@ -19,7 +21,7 @@ struct AlboriaApp: App {
 
     var body: some Scene {
         WindowGroup(identity.windowTitle) {
-            ContentView(identity: identity)
+            ContentView(identity: identity, handover: appDelegate.handover)
                 .frame(minWidth: 900, minHeight: 600)
         }
         .defaultSize(width: 1100, height: 720)
