@@ -11,6 +11,11 @@ import Foundation
 ///                                                     language, title_id, platform, machine_id}
 ///                                                                              -> the session
 ///     Sign out:              POST /v1/account/devices/remove {public_key}  (signed in)
+///     Link by a launcher:    POST /v1/account/device-link {proof, client, title_id, platform,
+///                                                         machine_id, language} -> {code, poll, expires_in}
+///                            POST /v1/account/device-link/poll {poll}          -> {state}
+///                            POST /v1/account/device-link/poll {poll, proof, client}
+///                                                                              -> {state: linked, ...session}
 ///
 /// The proof is the public key, a fresh challenge (good for 60 seconds, once) and the key's
 /// signature of it. A session's token lasts `expires_in` seconds (an hour) and lives only in the
@@ -30,6 +35,9 @@ extension APIClient {
     /// The answer to a request that signs in (`/v1/auth/session` and `/v1/account/verify`).
     struct SessionAnswer: Decodable, Equatable, Sendable {
         var token: String
+        /// The account's id on the server (`account_id`): how the hand-over and other programs tell
+        /// accounts apart, since a gamertag can change.
+        var accountId: Int
         /// Seconds the token lasts from the answer.
         var expiresIn: Int?
         var gamertag: String
@@ -135,5 +143,95 @@ extension APIClient {
     /// signs it out on the server too.
     func removeDevice(publicKey: String, token: String) async throws(APIError) {
         let _: EmptyAnswer = try await post("/v1/account/devices/remove", body: RemoveDeviceRequest(publicKey: publicKey), token: token)
+    }
+
+    // MARK: Linking by a launcher's approval
+
+    /// The answer to asking for a device link: the code the player types in a launcher that is signed
+    /// in to their account, and the secret this device polls with (never shown).
+    struct DeviceLinkAnswer: Decodable, Equatable, Sendable {
+        var code: String
+        var poll: String
+        /// Seconds the code lasts (two minutes).
+        var expiresIn: Int
+    }
+
+    /// Where a device link stands, as the poll answers it.
+    enum DeviceLinkState: String, Decodable, Equatable, Sendable {
+        /// Nobody has answered the code yet.
+        case pending
+        /// The player refused this device in the launcher (told once).
+        case refused
+        /// The code ran out, was used up, or the secret is unknown: a new code is needed.
+        case expired
+        /// The player allowed this device: the poll with a fresh proof of the key now links it.
+        case approved
+        /// Only in the answer to the poll with a proof: the key is linked and signed in.
+        case linked
+    }
+
+    /// What the poll with a proof gives: the session, or the state the link is in instead.
+    enum FinishedDeviceLink: Equatable, Sendable {
+        case linked(SessionAnswer)
+        case notLinked(DeviceLinkState)
+    }
+
+    private struct DeviceLinkRequest: Encodable {
+        var publicKey: String
+        var challenge: String
+        var signature: String
+        var client: String
+        var titleId: String
+        var platform: String
+        var machineId: String
+        var language: String
+    }
+
+    /// Asks the server for a device link for `key`, which the player then approves in a launcher.
+    func requestDeviceLink(key: DeviceKey, client: String, machineID: String, language: String) async throws(APIError) -> DeviceLinkAnswer {
+        let proof = try await proof(of: key, client: client)
+        let body = DeviceLinkRequest(publicKey: proof.publicKey, challenge: proof.challenge, signature: proof.signature,
+                                     client: client, titleId: Self.appTitleID, platform: Self.platformName,
+                                     machineId: machineID, language: language)
+        return try await post("/v1/account/device-link", body: body)
+    }
+
+    private struct DeviceLinkPoll: Encodable { var poll: String }
+    private struct DeviceLinkPollAnswer: Decodable { var state: DeviceLinkState }
+
+    /// Where the link of the secret `poll` stands. Sends no proof, so it never links the key.
+    func pollDeviceLink(poll: String) async throws(APIError) -> DeviceLinkState {
+        let answer: DeviceLinkPollAnswer = try await post("/v1/account/device-link/poll", body: DeviceLinkPoll(poll: poll))
+        return answer.state
+    }
+
+    private struct DeviceLinkFinish: Encodable {
+        var poll: String
+        var publicKey: String
+        var challenge: String
+        var signature: String
+        var client: String
+    }
+
+    /// The poll's answer with a proof: `{state}`, plus the session's fields when it is `linked`.
+    private struct DeviceLinkFinishAnswer: Decodable {
+        var finished: FinishedDeviceLink
+
+        private enum CodingKeys: String, CodingKey { case state }
+
+        init(from decoder: Decoder) throws {
+            let state = try decoder.container(keyedBy: CodingKeys.self).decode(DeviceLinkState.self, forKey: .state)
+            finished = state == .linked ? .linked(try SessionAnswer(from: decoder)) : .notLinked(state)
+        }
+    }
+
+    /// Once the link is approved: proves this device still holds `key` (the one that asked), which
+    /// links the key to the approving account and signs it in. Another key's proof answers `expired`.
+    func finishDeviceLink(poll: String, key: DeviceKey, client: String) async throws(APIError) -> FinishedDeviceLink {
+        let proof = try await proof(of: key, client: client)
+        let body = DeviceLinkFinish(poll: poll, publicKey: proof.publicKey, challenge: proof.challenge,
+                                    signature: proof.signature, client: client)
+        let answer: DeviceLinkFinishAnswer = try await post("/v1/account/device-link/poll", body: body)
+        return answer.finished
     }
 }

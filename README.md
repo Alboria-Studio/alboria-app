@@ -42,6 +42,14 @@ client `alboria-app/<version>`). Only the key's seed is secret, and it lives in 
 an item of this install's own (its bundle identifier is in the item's account), so the DEV install and
 the published app never share it.
 
+A launcher that is signed in can also link the App (the device link, used by Azura's hand-over): a new
+key asks `/v1/account/device-link` for a short code, the player types it in the launcher and approves
+"Mac · Alboria App", the App polls `/v1/account/device-link/poll` every 2 seconds, and once approved
+the same poll with a fresh proof of the new key links it and returns the session
+(`SessionStore.linkByLauncher()`). Switching accounts this way unlinks the old key only once the new
+one is linked; a link that ends after the player signed out or signed in another way is unlinked at
+once.
+
 - [App/Network/](App/Network): where the API is ([APIConfig.swift](App/Network/APIConfig.swift)),
   the JSON client with its typed errors ([APIClient.swift](App/Network/APIClient.swift)) and the
   events channel, `GET /v1/events` as Server-Sent Events, kept open and opened again when it drops

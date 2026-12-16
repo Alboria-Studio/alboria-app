@@ -56,7 +56,7 @@ final class SocialWebViewTests: XCTestCase {
     func testTokenRequestIsAnsweredWithTheSignedInSessionsToken() async throws {
         let server = StubServer()
         server.on("/v1/auth/challenge", reply: .json(#"{"challenge":"\#(Data(repeating: 1, count: 32).base64EncodedString())"}"#))
-        server.on("/v1/auth/session", reply: .json(#"{"token":"page-token","expires_in":3600,"gamertag":"Carol","tag":42}"#))
+        server.on("/v1/auth/session", reply: .json(#"{"token":"page-token","account_id":42,"expires_in":3600,"gamertag":"Carol","tag":42}"#))
         let keychain = KeychainStore(service: "org.alboria.app.dev.tests: bridge test", account: UUID().uuidString)
         defer { try? keychain.delete() }
         try keychain.write(JSONEncoder().encode(SessionStore.StoredCredential(seed: DeviceKey().seed)))

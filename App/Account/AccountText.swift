@@ -8,6 +8,17 @@ enum AccountText {
     static let notKept = String(localized: "You are signed in, but this Mac could not keep the sign-in. You will be asked to sign in again next time.")
     static let keychainUnreadable = String(localized: "Your sign-in could not be read from the Keychain. Sign in again.")
 
+    static let linkSuperseded = String(localized: "This Mac's sign-in changed while the code waited. Get a new code to try again.")
+
+    /// What to tell the player about a failed device link: as `message(for:)`, except that nothing
+    /// retries a link by itself, so an unreachable server asks for a new code.
+    static func linkMessage(for error: APIError) -> String {
+        if error.kind == .unreachable {
+            return String(localized: "Alboria can't be reached right now. Check your connection and get a new code.")
+        }
+        return message(for: error)
+    }
+
     /// What to tell the player about a failed request, by the server's error code. Codes the App does
     /// not know show the server's own message.
     static func message(for error: APIError) -> String {

@@ -14,6 +14,9 @@ final class StubServer: Sendable {
         /// Keeps the response open after the chunks, as an events channel does, until the client
         /// closes it.
         var keepOpen = false
+        /// When set, the answer waits (off the loading thread, so other requests go on) until the
+        /// test signals it: something can then happen while this request is under way.
+        var heldUntil: DispatchSemaphore?
 
         static func json(_ text: String, status: Int = 200) -> Reply {
             Reply(status: status, chunks: [Data(text.utf8)])
@@ -91,6 +94,17 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
                                            authorization: request.value(forHTTPHeaderField: "Authorization"),
                                            accept: request.value(forHTTPHeaderField: "Accept"), body: object)
         let reply = server.reply(to: received)
+        guard let gate = reply.heldUntil else {
+            deliver(reply, for: url)
+            return
+        }
+        DispatchQueue.global().async { [self] in
+            gate.wait()
+            deliver(reply, for: url)
+        }
+    }
+
+    private func deliver(_ reply: StubServer.Reply, for url: URL) {
         let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": reply.keepOpen ? "text/event-stream" : "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

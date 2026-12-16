@@ -31,12 +31,12 @@ final class SessionStoreTests: XCTestCase {
                             sleep: sleeps.sleeper, now: { clock.now })
     }
 
-    nonisolated private static func session(token: String, gamertag: String = "Carol", tag: Int = 42) -> StubServer.Reply {
-        .json(#"{"token":"\#(token)","expires_in":3600,"gamertag":"\#(gamertag)","tag":\#(tag),"lambency":false,"tester":false,"email_verified":true,"verify_by":null,"rename_required":null,"virtual_ip":"10.0.0.2"}"#)
+    nonisolated static func session(token: String, accountID: Int = 420, gamertag: String = "Carol", tag: Int = 42) -> StubServer.Reply {
+        .json(#"{"token":"\#(token)","account_id":\#(accountID),"expires_in":3600,"gamertag":"\#(gamertag)","tag":\#(tag),"lambency":false,"tester":false,"email_verified":true,"verify_by":null,"rename_required":null,"virtual_ip":"10.0.0.2"}"#)
     }
 
-    private func keepCredential(_ key: DeviceKey, gamertag: String? = "Carol", tag: Int? = 42) throws {
-        let stored = SessionStore.StoredCredential(seed: key.seed, gamertag: gamertag, tag: tag)
+    private func keepCredential(_ key: DeviceKey, accountID: Int? = 420, gamertag: String? = "Carol", tag: Int? = 42) throws {
+        let stored = SessionStore.StoredCredential(seed: key.seed, accountId: accountID, gamertag: gamertag, tag: tag)
         try keychain.write(try JSONEncoder().encode(stored))
     }
 
@@ -144,6 +144,7 @@ final class SessionStoreTests: XCTestCase {
         try await store.confirmCode("123456")
         XCTAssertEqual(store.state, .signedIn)
         XCTAssertEqual(store.account?.displayName, "Nova#7")
+        XCTAssertEqual(store.account?.id, 420)
         let verify = try XCTUnwrap(server.received("/v1/account/verify").first)
         XCTAssertEqual(verify.body["code"], .string("123456"))
         XCTAssertEqual(verify.body["title_id"], .string("A1B0A990"))
@@ -155,6 +156,26 @@ final class SessionStoreTests: XCTestCase {
         let stored = try XCTUnwrap(try storedCredential())
         XCTAssertEqual(try DeviceKey(seed: stored.seed).publicKeyBase64, verify.body["public_key"]?.stringValue)
         XCTAssertEqual(stored.gamertag, "Nova")
+        XCTAssertEqual(stored.accountId, 420)
+    }
+
+    func testTheAccountIdKeptWithTheKeyNamesTheAccountAtStart() async throws {
+        try keepCredential(DeviceKey(), accountID: 77, gamertag: "Old", tag: 1)
+        server.on("/v1/auth/session", reply: StubServer.Reply(status: 503, chunks: [Data("down".utf8)]))
+        let store = makeStore()
+        store.start()
+        XCTAssertEqual(store.account, SessionStore.Account(id: 77, gamertag: "Old", tag: 1))
+    }
+
+    func testAKeptItemWithoutAnAccountIdNamesTheAccountOnlyOnceTheServerAnswers() async throws {
+        try keepCredential(DeviceKey(), accountID: nil, gamertag: "Old", tag: 1)
+        server.on("/v1/auth/session", reply: Self.session(token: "t1", accountID: 9))
+        let store = makeStore()
+        store.start()
+        XCTAssertNil(store.account)
+        try await eventually("signed in") { store.state == .signedIn }
+        XCTAssertEqual(store.account?.id, 9)
+        XCTAssertEqual(try storedCredential()?.accountId, 9, "the id is kept from now on")
     }
 
     func testSigningInToAnExistingAccountSendsNoGamertag() async throws {
