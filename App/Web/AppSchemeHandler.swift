@@ -14,28 +14,35 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     /// The only host served. Anything else under the scheme is refused.
     static let host = "app"
 
-    /// The policy sent with every page.
+    /// The policy sent with every page, for the API at `apiOrigin` (APIConfig.origin).
     /// - Scripts, styles and fonts come only from the app itself.
     /// - Images come from the app and from https://alboria.org (achievement icons, avatars, places).
-    /// - Network requests go only to the Alboria API.
+    /// - Network requests go only to the Alboria API this install talks to.
     /// - Nothing can frame the page, and the page cannot be pointed at another base or form target.
-    static let contentSecurityPolicy = [
-        "default-src 'none'",
-        "script-src 'self'",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: https://alboria.org",
-        "font-src 'self'",
-        "connect-src 'self' https://api.alboria.org",
-        "base-uri 'none'",
-        "form-action 'none'",
-        "frame-ancestors 'none'",
-    ].joined(separator: "; ")
+    static func contentSecurityPolicy(apiOrigin: String) -> String {
+        [
+            "default-src 'none'",
+            "script-src 'self'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: https://alboria.org",
+            "font-src 'self'",
+            "connect-src 'self' \(apiOrigin)",
+            "base-uri 'none'",
+            "form-action 'none'",
+            "frame-ancestors 'none'",
+        ].joined(separator: "; ")
+    }
 
+    /// The policy this handler sends.
+    let contentSecurityPolicy: String
     private let root: URL
 
-    /// - Parameter root: the folder whose files are served; nothing outside it can be reached.
-    init(root: URL) {
+    /// - Parameters:
+    ///   - root: the folder whose files are served; nothing outside it can be reached.
+    ///   - apiOrigin: the only server the pages may send requests to.
+    init(root: URL, apiOrigin: String = APIConfig.current.origin) {
         self.root = root.standardizedFileURL.resolvingSymlinksInPath()
+        self.contentSecurityPolicy = Self.contentSecurityPolicy(apiOrigin: apiOrigin)
     }
 
     /// The folder bundled with the app (WebContent in the repository).
@@ -68,12 +75,12 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     func response(for url: URL) -> (HTTPURLResponse, Data) {
         guard let file = fileURL(for: url),
               let data = try? Data(contentsOf: file) else {
-            return (Self.httpResponse(url: url, status: 404, mimeType: "text/plain"), Data("Not found".utf8))
+            return (httpResponse(url: url, status: 404, mimeType: "text/plain"), Data("Not found".utf8))
         }
-        return (Self.httpResponse(url: url, status: 200, mimeType: Self.mimeType(for: file)), data)
+        return (httpResponse(url: url, status: 200, mimeType: Self.mimeType(for: file)), data)
     }
 
-    private static func httpResponse(url: URL, status: Int, mimeType: String) -> HTTPURLResponse {
+    private func httpResponse(url: URL, status: Int, mimeType: String) -> HTTPURLResponse {
         let textual = mimeType.hasPrefix("text/") || mimeType.contains("javascript") || mimeType.contains("json")
         let headers = [
             "Content-Type": textual ? "\(mimeType); charset=utf-8" : mimeType,

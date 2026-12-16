@@ -1,0 +1,22 @@
+// How the DEV build and its tests are signed. The published build keeps its own signing
+// (Published.xcconfig).
+//
+// team:  the Alboria team's Apple Development certificate, with automatic signing. The signature
+//        names the team and the bundle identifier, so it stays the same from one build to the next
+//        and the Keychain keeps recognising the DEV app: no permission prompt after a rebuild. Needs
+//        the team's account in Xcode (Settings > Accounts) on the Mac that builds.
+// adhoc: an ad hoc signature, for a Mac without the team's account and for CI. Every rebuild changes
+//        it, so the Keychain asks again for the DEV app's items.
+//
+// scripts/check.sh takes ALBORIA_DEV_SIGNING from the environment to override this (CI uses adhoc).
+ALBORIA_DEV_SIGNING = adhoc
+ALBORIA_DEV_TEAM =
+
+CODE_SIGN_STYLE = $(ALBORIA_DEV_SIGN_STYLE_$(ALBORIA_DEV_SIGNING))
+CODE_SIGN_IDENTITY = $(ALBORIA_DEV_SIGN_IDENTITY_$(ALBORIA_DEV_SIGNING))
+DEVELOPMENT_TEAM = $(ALBORIA_DEV_TEAM)
+
+ALBORIA_DEV_SIGN_STYLE_team = Automatic
+ALBORIA_DEV_SIGN_IDENTITY_team = Apple Development
+ALBORIA_DEV_SIGN_STYLE_adhoc = Manual
+ALBORIA_DEV_SIGN_IDENTITY_adhoc = -

@@ -53,7 +53,7 @@ final class AppSchemeHandlerTests: XCTestCase {
         XCTAssertEqual(response.statusCode, 200)
         XCTAssertEqual(String(decoding: body, as: UTF8.self), "export {}")
         XCTAssertEqual(response.value(forHTTPHeaderField: "Content-Type"), "text/javascript; charset=utf-8")
-        XCTAssertEqual(response.value(forHTTPHeaderField: "Content-Security-Policy"), AppSchemeHandler.contentSecurityPolicy)
+        XCTAssertEqual(response.value(forHTTPHeaderField: "Content-Security-Policy"), handler.contentSecurityPolicy)
     }
 
     func testMissingFileIsNotFound() {
@@ -63,10 +63,18 @@ final class AppSchemeHandlerTests: XCTestCase {
     }
 
     func testPolicyAllowsAlboriaImagesAndNoInlineScripts() {
-        let policy = AppSchemeHandler.contentSecurityPolicy
+        let policy = handler.contentSecurityPolicy
         XCTAssertTrue(policy.contains("img-src 'self' data: https://alboria.org"))
         XCTAssertTrue(policy.contains("script-src 'self'"))
         XCTAssertFalse(policy.contains("unsafe-eval"))
         XCTAssertTrue(policy.hasPrefix("default-src 'none'"))
+    }
+
+    func testPolicySendsRequestsOnlyToTheInstallsAPI() {
+        XCTAssertTrue(AppSchemeHandler.contentSecurityPolicy(apiOrigin: "https://api.alboria.org")
+            .contains("connect-src 'self' https://api.alboria.org;"))
+        XCTAssertTrue(AppSchemeHandler(root: root, apiOrigin: "http://127.0.0.1:8080").contentSecurityPolicy
+            .contains("connect-src 'self' http://127.0.0.1:8080;"))
+        XCTAssertTrue(handler.contentSecurityPolicy.contains("connect-src 'self' \(APIConfig.current.origin);"))
     }
 }

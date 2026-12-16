@@ -20,9 +20,9 @@ struct HostConfiguration: Encodable, Equatable {
     var route: Route
 
     /// The configuration for a social view opened on `screen`.
-    static func standard(screen: String, locale: Locale = .current, dark: Bool) -> HostConfiguration {
+    static func standard(screen: String, locale: Locale = .current, dark: Bool, api: APIConfig = .current) -> HostConfiguration {
         HostConfiguration(
-            apiBase: "https://api.alboria.org",
+            apiBase: api.baseString,
             lang: locale.language.languageCode?.identifier ?? "en",
             theme: dark ? "night" : "day",
             assetBase: "https://alboria.org/assets",
